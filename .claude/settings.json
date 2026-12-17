@@ -1,0 +1,29 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(make build)",
+      "Bash(make check)",
+      "Bash(make test)",
+      "Bash(make sim)",
+      "Bash(make run-server)",
+      "Bash(go build:*)",
+      "Bash(go test:*)",
+      "Bash(go vet:*)",
+      "Bash(go run ./tools/sim:*)",
+      "Bash(gofmt:*)",
+      "Bash(go mod tidy)",
+      "Bash(tmux new-session -d -s kq:*)",
+      "Bash(tmux send-keys -t kq:*)",
+      "Bash(tmux capture-pane -t kq:*)",
+      "Bash(tmux kill-session -t kq)",
+      "Bash(curl -s http://127.0.0.1:7677/*)",
+      "Bash(curl -s http://10.10.20.26:7676/*)"
+    ],
+    "ask": [
+      "Bash(make deploy)",
+      "Bash(./deploy/deploy.sh:*)",
+      "Bash(git push:*)",
+      "Bash(git tag:*)"
+    ]
+  }
+}

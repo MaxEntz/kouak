@@ -1,0 +1,44 @@
+[Unit]
+Description=Kouak game server
+Documentation=https://github.com/MaxEntz/kouak
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=kouak
+Group=kouak
+EnvironmentFile=-/etc/kouak/kouak.env
+ExecStart=/opt/kouak/kouak-server
+Restart=on-failure
+RestartSec=3
+
+# Sandboxing (tested inside the unprivileged Proxmox LXC).
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/kouak
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+MemoryDenyWriteExecute=yes
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+UMask=0077
+LimitNOFILE=4096
+MemoryMax=512M
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

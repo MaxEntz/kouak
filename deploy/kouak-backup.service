@@ -1,0 +1,8 @@
+[Unit]
+Description=Backup of the Kouak database
+
+[Service]
+Type=oneshot
+User=kouak
+Group=kouak
+ExecStart=/bin/sh -c 'sqlite3 /var/lib/kouak/kouak.db ".backup /var/lib/kouak/backups/kouak-$(date +%%Y%%m%%d-%%H%%M%%S).db" && ls -1t /var/lib/kouak/backups/*.db | tail -n +15 | xargs -r rm --'
