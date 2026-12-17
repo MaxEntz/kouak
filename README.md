@@ -20,6 +20,18 @@ brew install kouak            # dernière version taguée
 brew install --HEAD kouak     # version de main (avant la première release)
 ```
 
+### Debian / Ubuntu (.deb)
+
+Chaque release publie des paquets `.deb` pour amd64 et arm64 :
+
+```sh
+# client
+curl -LO https://github.com/MaxEntz/kouak/releases/latest/download/kouak_VERSION_amd64.deb
+sudo apt install ./kouak_VERSION_amd64.deb
+```
+
+Le paquet `kouak-server_VERSION_ARCH.deb` installe le serveur avec son unité systemd, l'utilisateur `kouak`, `/etc/kouak/kouak.env` et la sauvegarde quotidienne. Les données (`/var/lib/kouak`) sont conservées à la désinstallation.
+
 ### Avec Go
 
 ```sh
@@ -31,6 +43,17 @@ go install github.com/MaxEntz/kouak/cmd/kouak@latest
 ```sh
 make build        # bin/kouak et bin/kouak-server
 ```
+
+## L'interface
+
+L'écran principal est **la mare** : tes kouaks y nagent vraiment, et tout ce que tu vois est une info.
+
+- **Flottaison = satiété.** Un kouak repu flotte haut ; affamé, il s'enfonce jusqu'aux yeux.
+- **Mouvement = humeur.** Ravi, il nage avec un sillage ; content, il dérive ; triste, il ne bouge plus ; quand il boude, il part dans les roseaux et te tourne le dos.
+- **◆ sur l'eau** : les plumes à ramasser (`c`), qui s'envolent vers le compteur.
+- **Le ciel suit ton heure locale** (aube, jour, crépuscule, nuit), soleil ou lune compris.
+
+`f` ouvre ta poche de nourriture : chaque aliment a sa propre animation (graines qui pleuvent, ver qui gigote, petits pois qui rebondissent, caviar qui scintille… et le pain qui file mal au ventre). Le **distributeur** (onglet 2) est une vraie machine à pièces : la spirale tourne, le produit tombe dans le bac. On navigue entre les lieux avec `1`-`7`.
 
 ## Jouer
 

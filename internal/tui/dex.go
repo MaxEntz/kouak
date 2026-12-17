@@ -9,6 +9,7 @@ import (
 	"github.com/MaxEntz/kouak/internal/client"
 	"github.com/MaxEntz/kouak/internal/game"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 )
 
 func (m Model) owned() map[string]api.Kouak {
@@ -63,7 +64,7 @@ func (m Model) viewDex() string {
 	height := max(8, m.h-9)
 	start := max(0, min(m.dexSel-height/2, len(game.Catalog)-height))
 	var list []string
-	list = append(list, sTitle.Render(fmt.Sprintf("Kouakdex  %d/%d", len(owned), len(game.Catalog))))
+	list = append(list, sTitle.Render(fmt.Sprintf("Carnet d'ornithologue  %d/%d", len(owned), len(game.Catalog))))
 	for i := start; i < len(game.Catalog) && i < start+height-1; i++ {
 		sp := &game.Catalog[i]
 		k, ok := owned[sp.ID]
@@ -76,7 +77,7 @@ func (m Model) viewDex() string {
 				extra += " ✦"
 			}
 		}
-		line := fmt.Sprintf("%02d %-18s %-7s", i+1, truncate(name, 18), extra)
+		line := fmt.Sprintf("%02d %-18s %-9s", i+1, truncate(name, 18), extra)
 		switch {
 		case i == m.dexSel:
 			line = sSelected.Render(line)
@@ -95,7 +96,7 @@ func (m Model) dexDetail(owned map[string]api.Kouak) string {
 	sp := &game.Catalog[m.dexSel]
 	k, ok := owned[sp.ID]
 	if !ok {
-		return sPanel.Width(48).Render(strings.Join([]string{
+		return notebookPage(48).Render(strings.Join([]string{
 			sMuted.Render("Espèce inconnue"),
 			"",
 			sMuted.Render(strings.Join(game.Silhouette(), "\n")),
@@ -129,7 +130,7 @@ func (m Model) dexDetail(owned map[string]api.Kouak) string {
 	}
 	income := game.IncomePerHour(sp.Rarity, k.Level, k.Shiny, game.MoodContent)
 	power := game.Fighter{Species: sp, Level: k.Level, Shiny: k.Shiny, Mood: game.MoodContent}.Power()
-	return sPanel.Width(60).Render(strings.Join([]string{
+	return notebookPage(60).Render(strings.Join([]string{
 		title,
 		drawKouak(sp, k.Level, k.Shiny, "", m.frame),
 		stars(sp.Rarity) + " " + rarityStyle(sp.Rarity).Render(sp.Rarity.String()) + "   " + sMuted.Render(sp.Element.Icon()),
@@ -145,4 +146,11 @@ func (m Model) dexDetail(owned map[string]api.Kouak) string {
 		"",
 		help(key("↑↓", "parcourir"), key("n", "au nid"), key("r", "renommer")),
 	}, "\n"))
+}
+
+// notebookPage looks like a page of the birdwatcher's notebook: a double
+// rule on the left for the binding, no box.
+func notebookPage(w int) lipgloss.Style {
+	return lipgloss.NewStyle().Width(w).PaddingLeft(2).
+		Border(lipgloss.Border{Left: "║"}, false, false, false, true).BorderForeground(cBorder)
 }

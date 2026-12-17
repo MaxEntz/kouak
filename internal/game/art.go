@@ -13,6 +13,7 @@ type ArtOptions struct {
 	Frame int  // animation frame counter
 	Mood  Mood // "" for no mood (e.g. Kouakdex)
 	Level int
+	Still bool // no waddle (on water the kouak glides)
 }
 
 // Art returns the ASCII lines of a kouak, without colors.
@@ -54,7 +55,7 @@ func Art(s *Species, o ArtOptions) []string {
 	}
 	// Waddle: shift by one column every other half second, unless sulking.
 	shift := ""
-	if o.Mood != MoodBoude && (o.Frame/4)%2 == 1 {
+	if !o.Still && o.Mood != MoodBoude && (o.Frame/4)%2 == 1 {
 		shift = " "
 	}
 	for i, l := range lines {

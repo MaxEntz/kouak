@@ -3,7 +3,7 @@ LDFLAGS := -s -w -X main.Version=$(VERSION) -X github.com/MaxEntz/kouak/internal
 DEV_DIR := .dev
 DEV_ADDR := 127.0.0.1:7677
 
-.PHONY: build test vet fmt check run-server run-client sim dist deploy clean
+.PHONY: build test vet fmt check run-server run-client sim dist deb deploy clean
 
 build: ## Compile kouak et kouak-server dans bin/
 	go build -trimpath -ldflags "$(LDFLAGS)" -o bin/ ./cmd/...
@@ -38,6 +38,10 @@ dist: ## Binaires pour macOS/Linux (amd64, arm64) dans dist/
 		CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch go build -trimpath -ldflags "$(LDFLAGS)" -o dist/kouak-$$os-$$arch ./cmd/kouak; \
 		CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch go build -trimpath -ldflags "$(LDFLAGS)" -o dist/kouak-server-$$os-$$arch ./cmd/kouak-server; \
 	done; done
+
+deb: dist ## Paquets .deb (client + serveur) dans dist/, construits dans Docker si dpkg-deb manque
+	@if command -v dpkg-deb >/dev/null; then scripts/build-deb.sh $(VERSION); \
+	else docker run --rm -v "$(PWD)":/src -w /src ubuntu:24.04 scripts/build-deb.sh $(VERSION); fi
 
 deploy: ## Déploie kouak-server sur le LXC (KOUAK_HOST=root@ip pour changer)
 	./deploy/deploy.sh

@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -24,16 +26,16 @@ const (
 type tab int
 
 const (
-	tabNest tab = iota
+	tabNest tab = iota // order must match tabNames
+	tabShop
 	tabBoosters
 	tabDex
-	tabShop
 	tabBoard
 	tabDuels
 	tabMare
 )
 
-var tabNames = []string{"Nid", "Boosters", "Kouakdex", "Boutique", "Classement", "Duels", "Mare"}
+var tabNames = []string{"mare", "distributeur", "boosters", "carnet", "classement", "duels", "fil"}
 
 // Messages.
 type (
@@ -97,6 +99,15 @@ type Model struct {
 	duelSel    int
 	champion   string
 	lastDuel   *duelAnim
+
+	// pond & shop animations
+	ducks      map[string]*duckState
+	pondAnims  []pondAnim
+	pocket     *pocketState
+	collecting *collectAnim
+	buying     *buyAnim
+	plumeShown float64
+	forceHour  int // KOUAK_HOUR, -1 = real time
 }
 
 // New creates the root model. If the config has a token, the player
@@ -106,11 +117,16 @@ func New(cfg *client.Config) Model {
 	ti.CharLimit = 20
 	ti.Placeholder = "surnom"
 	m := Model{
-		cfg:    cfg,
-		c:      client.New(cfg.Server, cfg.Token),
-		authed: cfg.Token != "",
-		auth:   newAuth(cfg),
-		rename: ti,
+		cfg:       cfg,
+		c:         client.New(cfg.Server, cfg.Token),
+		authed:    cfg.Token != "",
+		auth:      newAuth(cfg),
+		rename:    ti,
+		forceHour: -1,
+		ducks:     map[string]*duckState{},
+	}
+	if h, err := strconv.Atoi(os.Getenv("KOUAK_HOUR")); err == nil && h >= 0 && h < 24 {
+		m.forceHour = h
 	}
 	return m
 }
@@ -213,6 +229,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.lastDuel != nil {
 			m.lastDuel.step(m.frame)
 		}
+		m.stepPond()
 		return m, tick()
 	case refreshMsg:
 		if !m.authed {
@@ -251,6 +268,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, tea.Batch(m.loadAll(), refreshLater())
 	case profileMsg:
 		p := api.Profile(msg)
+		if m.profile == nil {
+			m.plumeShown = float64(p.Plumes)
+		}
 		m.profile = &p
 		return m, nil
 	case nestMsg:
@@ -280,6 +300,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.say(text, false)
 		}
 		return m, tea.Batch(m.loadProfile(), m.loadNest(), m.loadCollection())
+	case boughtMsg:
+		m.buying = &buyAnim{slot: msg.slot, start: m.frame, qty: msg.qty, price: msg.price}
+		m.busy = false
+		m.say(msg.text, false)
+		return m, tea.Batch(m.loadProfile(), m.loadNest())
 	case openMsg:
 		return m.onOpen(api.OpenResponse(msg))
 	case duelMsg:
@@ -310,6 +335,8 @@ func (m Model) updateKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch {
 	case m.renaming:
 		return m.updateRename(msg)
+	case m.pocket != nil:
+		return m.updatePocket(msg)
 	case m.picker != nil:
 		return m.updatePicker(msg)
 	case m.opening != nil:
@@ -336,7 +363,7 @@ func (m Model) updateKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	}
 	switch m.tab {
 	case tabNest:
-		return m.updateNest(msg)
+		return m.updatePond(msg)
 	case tabBoosters:
 		return m.updateBoosters(msg)
 	case tabDex:
@@ -381,7 +408,7 @@ func (m Model) View() string {
 	default:
 		switch m.tab {
 		case tabNest:
-			body = m.viewNest()
+			body = m.viewPond()
 		case tabBoosters:
 			body = m.viewBoosters()
 		case tabDex:
@@ -410,48 +437,61 @@ func (m Model) View() string {
 	return lipgloss.JoinVertical(lipgloss.Left, header, body, footer)
 }
 
+// viewHeader: the plume count in big block digits on the left, the small
+// exact data on the right, colored by the hour of the pond.
 func (m Model) viewHeader() string {
-	left := sTitle.Render("≈ KOUAK ≈")
-	right := ""
-	if p := m.profile; p != nil {
-		right = strings.Join([]string{
-			sBold.Render(p.Username),
-			plumes(p.Plumes),
-			sWarn.Render(fmt.Sprintf("♨ %dj", p.Streak)),
-			sText.Render(fmt.Sprintf("♛ %d", p.Trophies)),
-			sMuted.Render(fmt.Sprintf("score %d", p.Score)),
-		}, "  ")
+	p := m.pal()
+	big := bigNumber(int(m.plumeShown))
+	light := lipgloss.NewStyle().Foreground(p.light).Bold(true)
+	ink := lipgloss.NewStyle().Foreground(p.ink)
+	faint := lipgloss.NewStyle().Foreground(p.faint)
+	var right [3]string
+	if pr := m.profile; pr != nil {
+		right[0] = ink.Bold(true).Render(pr.Username) + faint.Render("  ·  la mare à l'heure : "+p.name)
+		right[1] = faint.Render(fmt.Sprintf("série %s  ·  ♛ %d  ·  score %d  ·  %d duels restants", days(pr.Streak), pr.Trophies, pr.Score, pr.DuelsLeft))
+		kod := species(pr.KouakOfDay)
+		right[2] = faint.Render("kouak du jour (×3 en booster) : ") + rarityStyle(kod.Rarity).Render(kod.Name)
 	}
-	gap := max(1, m.w-lipgloss.Width(left)-lipgloss.Width(right))
-	top := left + strings.Repeat(" ", gap) + right
-	var tabs []string
-	for i, n := range tabNames {
-		label := fmt.Sprintf("%d %s", i+1, n)
-		if tab(i) == m.tab {
-			tabs = append(tabs, sTabOn.Render(label))
-		} else {
-			tabs = append(tabs, sTab.Render(label))
-		}
+	labels := [3]string{"", faint.Render(" plumes"), ""}
+	var rows []string
+	for i := range big {
+		left := light.Render(big[i]) + labels[i]
+		gap := max(2, m.w-lipgloss.Width(left)-lipgloss.Width(right[i])-1)
+		rows = append(rows, left+strings.Repeat(" ", gap)+right[i])
 	}
-	line := sMuted.Render(strings.Repeat("─", max(0, m.w)))
-	return top + "\n" + strings.Join(tabs, "") + "\n" + line
+	return strings.Join(rows, "\n")
 }
 
+// viewFooter: the toast, then the path around the pond (the places).
 func (m Model) viewFooter() string {
-	line := sMuted.Render(strings.Repeat("─", max(0, m.w)))
+	p := m.pal()
 	status := ""
 	if time.Now().Before(m.toastUntil) && m.toast != "" {
 		text := truncate(m.toast, max(m.w-2, 10))
 		if m.toastErr {
 			status = sBad.Render("✗ " + text)
 		} else {
-			status = sGood.Render("✓ " + text)
+			status = lipgloss.NewStyle().Foreground(p.light).Render("◆ " + text)
 		}
 	} else if m.busy {
 		status = sMuted.Render("…")
 	}
-	keys := help(key("1-7/tab", "onglets"), key("u", "actualiser"), key("q", "quitter"))
-	return line + "\n" + status + "\n" + keys
+	faint := lipgloss.NewStyle().Foreground(p.faint)
+	var places []string
+	for i, n := range tabNames {
+		if tab(i) == m.tab {
+			places = append(places, lipgloss.NewStyle().Foreground(lipgloss.Color("#000000")).Background(p.light).Bold(true).Render(fmt.Sprintf(" %d %s ", i+1, n)))
+		} else {
+			places = append(places, faint.Render(fmt.Sprintf("%d %s", i+1, n)))
+		}
+	}
+	path := strings.Join(places, faint.Render(" ─ "))
+	right := faint.Render("u actualiser · q quitter")
+	if lipgloss.Width(path)+lipgloss.Width(right)+2 > m.w {
+		right = faint.Render("q quitter")
+	}
+	gap := max(1, m.w-lipgloss.Width(path)-lipgloss.Width(right))
+	return status + "\n" + path + strings.Repeat(" ", gap) + right
 }
 
 // picker is a generic overlay list used to choose food, kouaks, etc.

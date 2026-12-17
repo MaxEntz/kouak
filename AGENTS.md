@@ -20,6 +20,7 @@ make run-server   # serveur de dev sur 127.0.0.1:7677, base dans .dev/
 make run-client   # client branché sur le serveur de dev, config isolée
 make sim          # taux de drop observés et économie simulée
 make deploy       # build linux + déploiement sur le LXC (voir docs/DEPLOY.md)
+make deb          # paquets .deb (client + serveur, amd64 + arm64) dans dist/
 ```
 
 ## Architecture
@@ -33,9 +34,12 @@ internal/api/         types JSON partagés client <-> serveur (protocole v1)
 internal/store/       SQLite (modernc, sans cgo), migrations, requêtes typées sur Tx
 internal/server/      handlers HTTP. Chaque action = 1 transaction Store.Tx
 internal/client/      client HTTP typé + config (~/.config/kouak/config.json)
-internal/tui/         interface Bubble Tea (un fichier par onglet)
+internal/tui/         interface Bubble Tea (un fichier par lieu ; mare = pond.go,
+                      distributeur = shop.go ; canvas.go = grille de cellules,
+                      palette.go = couleurs selon l'heure)
 tools/sim/            simulateur d'équilibrage hors-ligne
 deploy/               unités systemd, env, script de déploiement
+scripts/              update-formula.sh (Homebrew), build-deb.sh (paquets .deb)
 Formula/kouak.rb      formule Homebrew (tap = ce repo)
 ```
 

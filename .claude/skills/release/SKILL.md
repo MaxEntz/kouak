@@ -25,7 +25,8 @@ description: Publie une nouvelle version de Kouak (tag semver, binaires GitHub, 
    ```
 4. Le workflow `.github/workflows/release.yml` prend ensuite le relais :
    - il lance les tests et `make dist` (darwin et linux, amd64 et arm64) ;
-   - il crée la release GitHub avec les binaires ;
+   - il construit les `.deb` (`scripts/build-deb.sh` : `kouak` et `kouak-server`, amd64 et arm64) ;
+   - il crée la release GitHub avec les binaires et les `.deb` ;
    - il régénère `Formula/kouak.rb` (url du tarball + sha256) via `scripts/update-formula.sh` et le commite sur `main`.
 5. Déployer le serveur avec la même version : `git checkout v0.2.0 && make deploy` (skill `deploy-server`).
 6. Vérifier :
@@ -45,6 +46,8 @@ scripts/update-formula.sh v0.2.0 && git add Formula/kouak.rb && git commit -m "b
 ```sh
 brew tap MaxEntz/kouak https://github.com/MaxEntz/kouak
 brew install kouak
+# ou, sous Debian/Ubuntu :
+sudo apt install ./kouak_0.2.0_amd64.deb
 ```
 
 Si le repo est privé, les joueurs ont besoin d'un accès GitHub, sans quoi `brew tap` échoue. Dans ce cas, il vaut mieux rendre le repo public, ou créer un repo `homebrew-kouak` public qui ne contient que la formule.

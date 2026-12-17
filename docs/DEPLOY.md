@@ -22,6 +22,18 @@ KOUAK_HOST=root@191.96.88.154 make deploy
 
 Le script compile un binaire linux/amd64 statique, l'envoie, crée l'utilisateur et les dossiers au besoin, et installe les unités systemd. Il sauvegarde la base, redémarre le service, puis vérifie `/api/v1/version` **depuis ta machine**, ce qui valide aussi le pare-feu.
 
+### Variante : paquet .deb
+
+Sur un autre serveur Debian/Ubuntu, le paquet de la release suffit :
+
+```sh
+sudo apt install ./kouak-server_VERSION_amd64.deb   # binaire dans /usr/bin, unités systemd, user kouak
+sudo nano /etc/kouak/kouak.env                      # conffile : conservé lors des mises à jour
+sudo systemctl restart kouak-server
+```
+
+Le pare-feu (ufw, fail2ban) n'est pas géré par le paquet : appliquer le durcissement ci-dessous. Le LXC actuel reste déployé par `make deploy` (binaire dans `/opt/kouak`) ; ne pas mélanger les deux méthodes sur la même machine.
+
 ## Administration
 
 ```sh

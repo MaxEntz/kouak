@@ -43,9 +43,9 @@ func (o *openState) step(frame int) {
 
 func (m Model) updateBoosters(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
-	case "up", "k":
+	case "up", "k", "left", "h":
 		m.boosterSel = max(0, m.boosterSel-1)
-	case "down", "j":
+	case "down", "j", "right", "l":
 		m.boosterSel = min(len(game.Boosters)-1, m.boosterSel+1)
 	case "enter", "o", " ":
 		b := &game.Boosters[m.boosterSel]
@@ -95,36 +95,68 @@ func (m Model) updateOpening(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, tea.Batch(m.loadProfile(), m.loadNest(), m.loadCollection(), m.loadEvents())
 }
 
+// viewBoosters lays the packs side by side on the table; the selected one
+// is lifted. Packs owned are free to open, others are paid on the spot.
 func (m Model) viewBoosters() string {
-	var rows []string
+	p := m.pal()
 	inv := map[string]int{}
 	pity := 0
 	if m.profile != nil {
 		inv, pity = m.profile.Inventory, m.profile.Pity
 	}
+	faint := lipgloss.NewStyle().Foreground(p.faint)
+	ink := lipgloss.NewStyle().Foreground(p.ink)
+	var packs []string
 	for i, b := range game.Boosters {
-		owned := sMuted.Render(fmt.Sprintf("%s %d", plume, b.Price))
-		if n := inv[b.ID]; n > 0 {
-			owned = sGood.Render(fmt.Sprintf("x%d en stock (gratuit)", n))
-		}
-		title := fmt.Sprintf("%-16s %s", b.Name, owned)
+		color := itemArt[b.ID].color
+		st := lipgloss.NewStyle().Foreground(color)
 		if i == m.boosterSel {
-			title = sSelected.Render("▸ "+b.Name+" ") + " " + owned
-		} else {
-			title = "  " + title
+			st = st.Bold(true)
 		}
-		rows = append(rows, title, "    "+sMuted.Render(b.Desc), "    "+ratesLine(b), "")
+		art := []string{
+			"╔═══════════╗",
+			"║ ≈ KOUAK ≈ ║",
+			"║    __     ║",
+			"║___( o)>   ║",
+			"║\\ <_. )    ║",
+			"║ `---'     ║",
+			fmt.Sprintf("║%s║", centerText(strings.ToUpper(strings.TrimPrefix(b.Name, "Booster ")), 11)),
+			"╚═══════════╝",
+		}
+		if i == m.boosterSel && m.frame%10 < 5 {
+			art[0] = "╔═══✦═══════╗"
+		}
+		label := faint.Render(fmt.Sprintf("%d◆ · %d cartes", b.Price, b.Cards))
+		if n := inv[b.ID]; n > 0 {
+			label = lipgloss.NewStyle().Foreground(p.light).Bold(true).Render(fmt.Sprintf("×%d en poche", n))
+		}
+		block := st.Render(strings.Join(art, "\n")) + "\n" + label
+		if i != m.boosterSel {
+			block = "\n\n" + block // resting on the table
+		}
+		packs = append(packs, block)
 	}
-	pack := packArt(m.frame, false)
-	left := strings.Join(rows, "\n")
-	info := strings.Join([]string{
-		sTitle.Render("Pity ") + fmt.Sprintf("%d/%d cartes sans Légendaire", pity, game.PityThreshold) +
-			sMuted.Render(" — au bout, un Légendaire est garanti."),
-		sTitle.Render("Shiny ✦ ") + sMuted.Render(fmt.Sprintf("1 chance sur %d par carte. Produit x1.5 et brille.", int(1/game.ShinyChance))),
-		sTitle.Render("Doublons ") + sMuted.Render("Chaque doublon fait monter le niveau. Au niveau max : remboursé en plumes."),
-	}, "\n")
-	return columns(3, left, pack) + "\n" + info + "\n\n" +
-		help(key("↑↓", "choisir"), key("entrée", "ouvrir"))
+	sel := game.Boosters[m.boosterSel]
+	info := []string{
+		"",
+		lipgloss.NewStyle().Foreground(itemArt[sel.ID].color).Bold(true).Render(sel.Name) + "  " + ink.Render(sel.Desc),
+		ratesLine(sel),
+		"",
+		faint.Render(fmt.Sprintf("pity %d/%d : au bout, un Légendaire garanti · shiny ✦ 1 chance sur %d par carte · doublon = niveau",
+			pity, game.PityThreshold, int(1/game.ShinyChance))),
+		"",
+		help(key("←→", "choisir"), key("entrée", "déchirer le paquet"), faint.Render("plus de paquets au distributeur (2)")),
+	}
+	return columns(4, packs...) + "\n" + strings.Join(info, "\n")
+}
+
+func centerText(s string, w int) string {
+	n := len([]rune(s))
+	if n >= w {
+		return string([]rune(s)[:w])
+	}
+	l := (w - n) / 2
+	return strings.Repeat(" ", l) + s + strings.Repeat(" ", w-n-l)
 }
 
 func ratesLine(b game.Booster) string {
